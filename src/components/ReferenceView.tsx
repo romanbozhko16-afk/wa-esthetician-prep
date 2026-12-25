@@ -25,8 +25,8 @@ export function ReferenceView() {
           Шпаргалки и словарь терминов
         </h1>
         <p style={{ color: 'var(--ink-secondary)', margin: 0, maxWidth: '62ch' }}>
-          Самые частые таблицы, цифры и ловушки, которые нужно знать наизусть
-          перед походом в D.L. Roope.
+          Самые частые таблицы, цифры и ловушки NIC 2026 и штата Вашингтон,
+          которые нужно знать наизусть перед походом в центр Prov.
         </p>
       </div>
 
@@ -88,7 +88,7 @@ export function ReferenceView() {
           <input
             type="search"
             className="search-input"
-            placeholder="Поиск термина на английском или русском (например: Anagen, Milia, pH)..."
+            placeholder="Поиск термина (Anagen, Milia, pH)..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Поиск по словарю терминов"

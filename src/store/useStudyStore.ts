@@ -1,26 +1,32 @@
 import { useCallback, useEffect, useState } from 'react';
-import { buildNicMockQuestionIds, QUESTION_MAP, QUESTIONS } from '../data/questions';
+import {
+  buildNicMockQuestionIds,
+  NIC_QUESTIONS,
+  QUESTION_MAP,
+} from '../data/questions';
 import type {
   ActiveMockSession,
-  DomainId,
   ExamAttempt,
   LanguageMode,
+  MockVariantId,
   StudyProgress,
   TopicId,
 } from '../types';
 
-const STORAGE_KEY = 'wa_esthetician_prep_v1';
-const EXAM_DURATION_SECONDS = 90 * 60; // 90 minutes (official NIC Esthetics Theory)
+const STORAGE_KEY = 'wa_esthetician_prep_v2';
+const EXAM_DURATION_SECONDS = 90 * 60; // Official NIC 90 minutes
 
 const INITIAL_PROGRESS: StudyProgress = {
   answeredCorrectly: {},
   missedIds: [],
   bookmarkedIds: [],
+  checkedKitItems: [],
+  completedPracticalSteps: [],
   totalAnswered: 0,
   totalCorrect: 0,
   examHistory: [],
   activeMock: null,
-  languageMode: 'bilingual',
+  languageMode: 'prov-en',
   lastStudiedDate: null,
   streakDays: 0,
 };
@@ -50,12 +56,20 @@ function loadProgress(): StudyProgress {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_PROGRESS;
     const parsed = JSON.parse(raw) as Partial<StudyProgress>;
+    const validModes: LanguageMode[] = ['prov-en', 'bilingual', 'ru'];
     return {
       ...INITIAL_PROGRESS,
       ...parsed,
+      languageMode: validModes.includes(parsed.languageMode as LanguageMode)
+        ? (parsed.languageMode as LanguageMode)
+        : 'prov-en',
       answeredCorrectly: parsed.answeredCorrectly ?? {},
       missedIds: Array.isArray(parsed.missedIds) ? parsed.missedIds : [],
       bookmarkedIds: Array.isArray(parsed.bookmarkedIds) ? parsed.bookmarkedIds : [],
+      checkedKitItems: Array.isArray(parsed.checkedKitItems) ? parsed.checkedKitItems : [],
+      completedPracticalSteps: Array.isArray(parsed.completedPracticalSteps)
+        ? parsed.completedPracticalSteps
+        : [],
       examHistory: Array.isArray(parsed.examHistory) ? parsed.examHistory : [],
     };
   } catch {
@@ -70,7 +84,7 @@ export function useStudyStore() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
     } catch {
-      // Ignore storage quota errors in restricted environments
+      // Ignore storage quota errors
     }
   }, [progress]);
 
@@ -87,10 +101,8 @@ export function useStudyStore() {
       if (isCorrect) {
         nextCorrectMap[questionId] = (nextCorrectMap[questionId] ?? 0) + 1;
         nextMissed = nextMissed.filter((id) => id !== questionId);
-      } else {
-        if (!nextMissed.includes(questionId)) {
-          nextMissed.push(questionId);
-        }
+      } else if (!nextMissed.includes(questionId)) {
+        nextMissed.push(questionId);
       }
 
       return {
@@ -116,17 +128,44 @@ export function useStudyStore() {
     });
   }, []);
 
-  const startNewMockExam = useCallback(() => {
-    const questionIds = buildNicMockQuestionIds();
-    const session: ActiveMockSession = {
-      questionIds,
-      answers: {},
-      flagged: [],
-      currentIndex: 0,
-      remainingSeconds: EXAM_DURATION_SECONDS,
-      startedAt: new Date().toISOString(),
-    };
-    setProgress((prev) => ({ ...prev, activeMock: session }));
+  const toggleKitItem = useCallback((itemId: string) => {
+    setProgress((prev) => {
+      const exists = prev.checkedKitItems.includes(itemId);
+      return {
+        ...prev,
+        checkedKitItems: exists
+          ? prev.checkedKitItems.filter((id) => id !== itemId)
+          : [...prev.checkedKitItems, itemId],
+      };
+    });
+  }, []);
+
+  const togglePracticalStep = useCallback((stepId: string) => {
+    setProgress((prev) => {
+      const exists = prev.completedPracticalSteps.includes(stepId);
+      return {
+        ...prev,
+        completedPracticalSteps: exists
+          ? prev.completedPracticalSteps.filter((id) => id !== stepId)
+          : [...prev.completedPracticalSteps, stepId],
+      };
+    });
+  }, []);
+
+  const startNewMockExam = useCallback((variantId: MockVariantId) => {
+    setProgress((prev) => {
+      const questionIds = buildNicMockQuestionIds(variantId, prev);
+      const session: ActiveMockSession = {
+        variantId,
+        questionIds,
+        answers: {},
+        flagged: [],
+        currentIndex: 0,
+        remainingSeconds: EXAM_DURATION_SECONDS,
+        startedAt: new Date().toISOString(),
+      };
+      return { ...prev, activeMock: session };
+    });
   }, []);
 
   const updateMockSession = useCallback(
@@ -145,31 +184,32 @@ export function useStudyStore() {
       const mock = prev.activeMock;
       if (!mock) return prev;
 
-      const domainScores: Record<DomainId, { correct: number; total: number }> = {
+      const domainScores: Record<'scientific-concepts' | 'skin-care-services', { correct: number; total: number }> = {
         'scientific-concepts': { correct: 0, total: 0 },
         'skin-care-services': { correct: 0, total: 0 },
       };
 
-      const topicScores = {} as Record<TopicId, { correct: number; total: number }>;
+      const topicScores: Partial<Record<TopicId, { correct: number; total: number }>> = {};
       let correctCount = 0;
       const nextMissed = new Set(prev.missedIds);
       const nextCorrectMap = { ...prev.answeredCorrectly };
 
       for (const qId of mock.questionIds) {
         const q = QUESTION_MAP[qId];
-        if (!q) continue;
+        if (!q || q.domain === 'wa-state-bonus') continue;
+
         domainScores[q.domain].total += 1;
         if (!topicScores[q.topic]) {
           topicScores[q.topic] = { correct: 0, total: 0 };
         }
-        topicScores[q.topic].total += 1;
+        topicScores[q.topic]!.total += 1;
 
         const chosen = mock.answers[qId];
         const isRight = chosen === q.correctIndex;
         if (isRight) {
           correctCount += 1;
           domainScores[q.domain].correct += 1;
-          topicScores[q.topic].correct += 1;
+          topicScores[q.topic]!.correct += 1;
           nextCorrectMap[qId] = (nextCorrectMap[qId] ?? 0) + 1;
           nextMissed.delete(qId);
         } else {
@@ -183,11 +223,14 @@ export function useStudyStore() {
 
       const attempt: ExamAttempt = {
         id: `exam-${Date.now()}`,
+        variantId: mock.variantId,
+        examLanguage: prev.languageMode,
         completedAt: new Date().toISOString(),
         totalQuestions,
         correctCount,
         percentage,
         passed: percentage >= 75,
+        certQualifying: percentage >= 85 && prev.languageMode === 'prov-en',
         timeSpentSeconds,
         domainScores,
         topicScores,
@@ -205,7 +248,7 @@ export function useStudyStore() {
         missedIds: Array.from(nextMissed),
         totalAnswered: prev.totalAnswered + Object.keys(mock.answers).length,
         totalCorrect: prev.totalCorrect + correctCount,
-        examHistory: [attempt, ...prev.examHistory].slice(0, 15),
+        examHistory: [attempt, ...prev.examHistory].slice(0, 25),
         activeMock: null,
       };
     });
@@ -220,16 +263,31 @@ export function useStudyStore() {
     setProgress(INITIAL_PROGRESS);
   }, []);
 
-  const masteredCount = QUESTIONS.filter((q) => (progress.answeredCorrectly[q.id] ?? 0) >= 1).length;
-  const readinessPercent = Math.round((masteredCount / QUESTIONS.length) * 100);
+  // Compute strict NIC mastery (out of 330 pure NIC questions)
+  const masteredNicCount = NIC_QUESTIONS.filter(
+    (q) => (progress.answeredCorrectly[q.id] ?? 0) >= 1
+  ).length;
+  const nicMasteryPercent = Math.round((masteredNicCount / NIC_QUESTIONS.length) * 100);
+
+  // Strict Prov Exam-Ready certification: how many of the 3 unique NIC variants passed at >= 85%
+  const passedVariants85 = (['set-1', 'set-2', 'set-3'] as const).filter((v) =>
+    progress.examHistory.some((e) => e.variantId === v && e.percentage >= 85)
+  );
+  const passedVariantsProvEn85 = (['set-1', 'set-2', 'set-3'] as const).filter((v) =>
+    progress.examHistory.some((e) => e.variantId === v && e.certQualifying)
+  );
 
   return {
     progress,
-    masteredCount,
-    readinessPercent,
+    masteredNicCount,
+    nicMasteryPercent,
+    passedVariants85,
+    passedVariantsProvEn85,
     setLanguageMode,
     recordStudyAnswer,
     toggleBookmark,
+    toggleKitItem,
+    togglePracticalStep,
     startNewMockExam,
     updateMockSession,
     finishMockExam,

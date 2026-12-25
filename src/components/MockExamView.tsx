@@ -1,20 +1,23 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   CheckSquare,
   Clock,
   Grid,
   Play,
   RotateCcw,
+  Shuffle,
   XCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { QUESTION_MAP } from '../data/questions';
-import { DOMAINS, TOPICS } from '../data/topics';
+import { DOMAINS, NIC_TOPICS } from '../data/topics';
 import type {
   ActiveMockSession,
   ExamAttempt,
   LanguageMode,
+  MockVariantId,
   StudyProgress,
 } from '../types';
 import { QuestionCard } from './QuestionCard';
@@ -22,7 +25,7 @@ import { QuestionCard } from './QuestionCard';
 interface MockExamViewProps {
   progress: StudyProgress;
   languageMode: LanguageMode;
-  onStartNew: () => void;
+  onStartNew: (variantId: MockVariantId) => void;
   onUpdateSession: (
     updater: (session: ActiveMockSession) => ActiveMockSession | null
   ) => void;
@@ -30,6 +33,42 @@ interface MockExamViewProps {
   onAbandonExam: () => void;
   onToggleBookmark: (questionId: string) => void;
   onBackHome: () => void;
+}
+
+const VARIANT_META: {
+  id: MockVariantId;
+  titleRu: string;
+  subtitleRu: string;
+  tag: string;
+}[] = [
+  {
+    id: 'set-1',
+    titleRu: 'Экзамен · Вариант 1',
+    subtitleRu: 'Уникальный пакет #1 (61 Научные основы + 49 Уход и процедуры). Без повторов с Вариантами 2 и 3.',
+    tag: 'NIC 110 · Set 1',
+  },
+  {
+    id: 'set-2',
+    titleRu: 'Экзамен · Вариант 2',
+    subtitleRu: 'Уникальный пакет #2 (61 Научные основы + 49 Уход и процедуры). 100% новые вопросы.',
+    tag: 'NIC 110 · Set 2',
+  },
+  {
+    id: 'set-3',
+    titleRu: 'Экзамен · Вариант 3',
+    subtitleRu: 'Уникальный пакет #3 (61 Научные основы + 49 Уход и процедуры). Максимальная глубина и ловушки.',
+    tag: 'NIC 110 · Set 3',
+  },
+  {
+    id: 'adaptive',
+    titleRu: 'Адаптивный экзамен (Слабые места)',
+    subtitleRu: 'Собирает 110 вопросов (61/49), подтягивая сначала все твои ошибки и ещё не пройденные темы.',
+    tag: 'Smart Mix 110',
+  },
+];
+
+function variantLabel(id: MockVariantId): string {
+  return VARIANT_META.find((v) => v.id === id)?.titleRu ?? id;
 }
 
 function formatTime(totalSeconds: number): string {
@@ -57,7 +96,6 @@ export function MockExamView({
 
   const mock = progress.activeMock;
 
-  // Live 1-second exam timer
   useEffect(() => {
     if (!mock) return;
     if (mock.remainingSeconds <= 0) {
@@ -77,7 +115,7 @@ export function MockExamView({
   }, [mock, onUpdateSession, onFinishExam]);
 
   // -------------------------------------------------------------------------
-  // 1. SCORE REPORT VIEW (after finishing or clicking an attempt in history)
+  // 1. SCORE REPORT VIEW
   // -------------------------------------------------------------------------
   if (selectedReport && !mock) {
     const reviewItems = selectedReport.questionIds
@@ -99,9 +137,16 @@ export function MockExamView({
             className="btn btn-ghost"
             onClick={() => setSelectedReport(null)}
           >
-            <ArrowLeft size={16} /> К экзамену
+            <ArrowLeft size={16} /> К выбору экзамена
           </button>
-          <span className="eyebrow">Отчёт по экзамену NIC</span>
+          <span className="eyebrow">
+            {variantLabel(selectedReport.variantId)} · Режим{' '}
+            {selectedReport.examLanguage === 'prov-en'
+              ? 'Prov EN'
+              : selectedReport.examLanguage === 'bilingual'
+              ? 'EN+RU'
+              : 'RU'}
+          </span>
         </div>
 
         <div
@@ -118,16 +163,18 @@ export function MockExamView({
                   : 'var(--accent-crimson)',
               }}
             >
-              {selectedReport.passed
-                ? 'ЭКЗАМЕН СДАН (ПОРОГ 75%)'
-                : 'ПОКА НИЖЕ ПОРОГА 75%'}
+              {selectedReport.certQualifying
+                ? 'ОТЛИЧНЫЙ ЗАПАС · ЗАЧЁТ ГОТОВНОСТИ PROV (85%+ EN)'
+                : selectedReport.passed
+                ? 'ПОРОГ WA 75% ПРОЙДЕН (ЦЕЛЬ ДЛЯ УВЕРЕННОСТИ: 85%+)'
+                : 'НИЖЕ ПОРОГА WA 75%'}
             </div>
             <h1 className="section-heading" style={{ marginTop: 6 }}>
               {selectedReport.correctCount} из {selectedReport.totalQuestions}{' '}
               верно
             </h1>
             <p style={{ color: 'var(--ink-secondary)', margin: '8px 0 0' }}>
-              Затраченное время:{' '}
+              Затрачено времени:{' '}
               <strong className="mono">
                 {formatTime(selectedReport.timeSpentSeconds)}
               </strong>{' '}
@@ -140,7 +187,7 @@ export function MockExamView({
           </div>
         </div>
 
-        {/* Two NIC Domains */}
+        {/* Two Official NIC Domains */}
         <div className="domain-score-grid">
           {(['scientific-concepts', 'skin-care-services'] as const).map(
             (domainId) => {
@@ -181,8 +228,10 @@ export function MockExamView({
                       style={{
                         width: `${pct}%`,
                         background:
-                          pct >= 75
+                          pct >= 85
                             ? 'var(--accent-sage)'
+                            : pct >= 75
+                            ? 'var(--accent-ochre)'
                             : 'var(--accent-crimson)',
                       }}
                     />
@@ -193,11 +242,11 @@ export function MockExamView({
           )}
         </div>
 
-        {/* Per-Topic Breakdown */}
+        {/* 11 NIC Topic Breakdown */}
         <section className="ref-sheet" style={{ marginBottom: 28 }}>
-          <div className="eyebrow">Разбивка по 11 темам экзамена</div>
+          <div className="eyebrow">Разбивка по 11 темам NIC (ищи темы ниже 75%)</div>
           <div className="ref-table">
-            {TOPICS.map((topic) => {
+            {NIC_TOPICS.map((topic) => {
               const ts = selectedReport.topicScores[topic.id];
               const pct =
                 ts && ts.total > 0
@@ -227,8 +276,10 @@ export function MockExamView({
                         style={{
                           width: `${pct}%`,
                           background:
-                            pct >= 75
+                            pct >= 85
                               ? 'var(--accent-sage)'
+                              : pct >= 75
+                              ? 'var(--accent-ochre)'
                               : 'var(--accent-terracotta)',
                         }}
                       />
@@ -262,7 +313,10 @@ export function MockExamView({
             <button
               type="button"
               className={`lang-btn ${reviewWrongOnly ? 'active' : ''}`}
-              onClick={() => setReviewWrongOnly(true)}
+              onClick={() => {
+                setReviewWrongOnly(true);
+                setReviewLimit(25);
+              }}
             >
               Только ошибки (
               {selectedReport.totalQuestions - selectedReport.correctCount})
@@ -270,7 +324,10 @@ export function MockExamView({
             <button
               type="button"
               className={`lang-btn ${!reviewWrongOnly ? 'active' : ''}`}
-              onClick={() => setReviewWrongOnly(false)}
+              onClick={() => {
+                setReviewWrongOnly(false);
+                setReviewLimit(25);
+              }}
             >
               Все 110
             </button>
@@ -327,7 +384,7 @@ export function MockExamView({
   }
 
   // -------------------------------------------------------------------------
-  // 2. PRE-EXAM BRIEFING (when no active mock is running)
+  // 2. PRE-EXAM BRIEFING (3 UNIQUE 110-Q VARIANTS + ADAPTIVE)
   // -------------------------------------------------------------------------
   if (!mock) {
     return (
@@ -336,50 +393,98 @@ export function MockExamView({
           <button type="button" className="btn btn-ghost" onClick={onBackHome}>
             <ArrowLeft size={16} /> На главную
           </button>
-          <span className="eyebrow">D.L. Roope · NIC Theory Simulator</span>
+          <span className="eyebrow">WA Prov · NIC 2026 Theory Simulator</span>
         </div>
 
-        <section className="ref-sheet">
-          <div className="eyebrow">Официальный формат экзамена</div>
-          <h1 className="display-title" style={{ fontSize: '2.1rem' }}>
-            Пробный экзамен: 110 вопросов за 90 минут
+        <section className="ref-sheet" style={{ marginBottom: 24 }}>
+          <div className="eyebrow">Официальный стандарт Prov / NIC (2026)</div>
+          <h1 className="display-title" style={{ fontSize: '2.05rem', marginBottom: 10 }}>
+            3 разных экзамена по 110 вопросов (0 повторов)
           </h1>
-          <p style={{ color: 'var(--ink-secondary)', maxWidth: '62ch' }}>
-            Полная симуляция письменного экзамена штата Вашингтон. Во время
-            теста подсказки и разборы скрыты, как в реальном центре D.L. Roope.
-            Можно отмечать сомнительные вопросы флагом и возвращаться к ним
-            через сетку навигации.
+          <p style={{ color: 'var(--ink-secondary)', maxWidth: '64ch', margin: 0 }}>
+            Каждый вариант состоит строго из <strong>61 вопроса по научным основам (55%)</strong>{' '}
+            и <strong>49 вопросов по уходу и процедурам (45%)</strong>, таймер 90 минут,
+            проходной порог WA 75%. Для реальной готовности сдавай в верхнем
+            режиме <strong>Prov EN</strong> (чистый английский + разрешённый словарь
+            отдельных терминов) и выходи на <strong>85%+ во всех 3 вариантах</strong>.
           </p>
-
-          <div className="ref-table">
-            <div className="ref-row">
-              <div className="ref-label">Количество вопросов</div>
-              <div>110 (61 Научные основы · 49 Уход и процедуры)</div>
-            </div>
-            <div className="ref-row">
-              <div className="ref-label">Лимит времени</div>
-              <div>90 минут (автосохранение при закрытии вкладки)</div>
-            </div>
-            <div className="ref-row">
-              <div className="ref-label">Проходной балл</div>
-              <div>75% и выше</div>
-            </div>
-          </div>
-
-          <div style={{ marginTop: 24, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={onStartNew}
-            >
-              <Play size={16} />
-              Начать 110-вопросный экзамен
-            </button>
-          </div>
         </section>
 
+        <div className="variant-grid">
+          {VARIANT_META.map((v) => {
+            const history = progress.examHistory.filter((e) => e.variantId === v.id);
+            const best =
+              history.length > 0
+                ? Math.max(...history.map((e) => e.percentage))
+                : null;
+            const hasCert = history.some((e) => e.certQualifying);
+
+            return (
+              <div key={v.id} className="variant-card">
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <span className="eyebrow">{v.tag}</span>
+                    {hasCert && (
+                      <span className="cert-badge-sm">
+                        <Award size={12} /> 85%+ EN
+                      </span>
+                    )}
+                  </div>
+                  <h2
+                    className="section-heading"
+                    style={{ fontSize: '1.25rem', marginTop: 6 }}
+                  >
+                    {v.titleRu}
+                  </h2>
+                  <p
+                    style={{
+                      fontSize: '0.86rem',
+                      color: 'var(--ink-secondary)',
+                      margin: '8px 0 16px',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    {v.subtitleRu}
+                  </p>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 12,
+                    paddingTop: 12,
+                    borderTop: '1px solid var(--border-hairline)',
+                  }}
+                >
+                  <div className="mono" style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                    {best !== null ? `Лучший: ${best}%` : 'Ещё не сдавался'}
+                  </div>
+                  <button
+                    type="button"
+                    className={v.id === 'adaptive' ? 'btn btn-outline' : 'btn btn-primary'}
+                    style={{ padding: '8px 14px', fontSize: '0.84rem' }}
+                    onClick={() => onStartNew(v.id)}
+                  >
+                    {v.id === 'adaptive' ? <Shuffle size={14} /> : <Play size={14} />}
+                    Начать
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
         {progress.examHistory.length > 0 && (
-          <section className="ref-sheet">
+          <section className="ref-sheet" style={{ marginTop: 28 }}>
             <div className="eyebrow">История попыток</div>
             <div className="ref-table">
               {progress.examHistory.map((attempt) => (
@@ -399,16 +504,21 @@ export function MockExamView({
                           fontSize: '0.78rem',
                         }}
                       >
-                        {attempt.passed ? 'СДАН' : 'НЕ СДАН'}
+                        {attempt.certQualifying
+                          ? 'ЗАЧЁТ PROV'
+                          : attempt.passed
+                          ? 'СДАН'
+                          : 'НЕ СДАН'}
                       </span>
                     </div>
-                    <div
-                      style={{
-                        fontSize: '0.78rem',
-                        color: 'var(--ink-muted)',
-                      }}
-                    >
-                      {new Date(attempt.completedAt).toLocaleString('ru-RU')}
+                    <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+                      {variantLabel(attempt.variantId)} ·{' '}
+                      {attempt.examLanguage === 'prov-en'
+                        ? 'Prov EN'
+                        : attempt.examLanguage === 'bilingual'
+                        ? 'EN+RU'
+                        : 'RU'}{' '}
+                      · {new Date(attempt.completedAt).toLocaleString('ru-RU')}
                     </div>
                   </div>
                   <div
@@ -420,16 +530,20 @@ export function MockExamView({
                     }}
                   >
                     <span className="mono" style={{ fontSize: '0.84rem' }}>
-                      {attempt.correctCount}/{attempt.totalQuestions} · время{' '}
+                      {attempt.correctCount}/{attempt.totalQuestions} ·{' '}
                       {formatTime(attempt.timeSpentSeconds)}
                     </span>
                     <button
                       type="button"
                       className="btn btn-outline"
                       style={{ padding: '6px 12px', fontSize: '0.82rem' }}
-                      onClick={() => setSelectedReport(attempt)}
+                      onClick={() => {
+                        setSelectedReport(attempt);
+                        setReviewWrongOnly(true);
+                        setReviewLimit(25);
+                      }}
                     >
-                      Открыть разбор
+                      Разбор
                     </button>
                   </div>
                 </div>
@@ -457,7 +571,11 @@ export function MockExamView({
         : 'Завершить экзамен и рассчитать итоговый балл?';
     if (window.confirm(msg)) {
       const attempt = onFinishExam();
-      if (attempt) setSelectedReport(attempt);
+      if (attempt) {
+        setSelectedReport(attempt);
+        setReviewWrongOnly(true);
+        setReviewLimit(25);
+      }
     }
   };
 
@@ -475,16 +593,15 @@ export function MockExamView({
 
   return (
     <div className="study-workspace">
-      {/* Dark Ink Exam HUD */}
       <div className="exam-hud">
         <div className={`exam-timer ${isUrgent ? 'urgent' : ''}`}>
           <Clock size={17} />
           <span>{formatTime(mock.remainingSeconds)}</span>
         </div>
 
-        <div className="mono" style={{ fontSize: '0.84rem' }}>
-          Вопрос {mock.currentIndex + 1} / {mock.questionIds.length} · Отвечено:{' '}
-          {answeredCount}
+        <div className="mono" style={{ fontSize: '0.82rem' }}>
+          {variantLabel(mock.variantId)} · {mock.currentIndex + 1}/
+          {mock.questionIds.length} · Отвечено: {answeredCount}
         </div>
 
         <div style={{ display: 'flex', gap: 8 }}>
@@ -513,7 +630,6 @@ export function MockExamView({
         </div>
       </div>
 
-      {/* Collapsible 110-Question Navigator Drawer */}
       {showNavigator && (
         <div className="exam-grid-drawer">
           <div
@@ -587,6 +703,7 @@ export function MockExamView({
       )}
 
       <QuestionCard
+        key={currentQuestion.id}
         question={currentQuestion}
         languageMode={languageMode}
         selectedOption={mock.answers[currentQuestion.id]}

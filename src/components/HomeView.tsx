@@ -1,28 +1,43 @@
-import { ArrowRight, BookOpen, Clock, RotateCcw, Target } from 'lucide-react';
-import { getQuestionsByTopic, QUESTIONS } from '../data/questions';
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  ClipboardCheck,
+  Clock,
+  RotateCcw,
+  Target,
+} from 'lucide-react';
+import { getQuestionsByTopic, NIC_QUESTIONS } from '../data/questions';
+import { GLOSSARY } from '../data/reference';
 import { DOMAINS, TOPICS } from '../data/topics';
 import type { DomainId, StudyProgress, TopicId } from '../types';
 
 interface HomeViewProps {
   progress: StudyProgress;
-  masteredCount: number;
-  readinessPercent: number;
+  masteredNicCount: number;
+  nicMasteryPercent: number;
+  passedVariants85: readonly string[];
+  passedVariantsProvEn85: readonly string[];
   onStartTopic: (topicId: TopicId) => void;
-  onStartAllStudy: () => void;
-  onStartMock: () => void;
+  onStartAllNicStudy: () => void;
+  onOpenMock: () => void;
   onOpenMistakes: () => void;
+  onOpenPractical: () => void;
   onOpenReference: () => void;
   onResetProgress: () => void;
 }
 
 export function HomeView({
   progress,
-  masteredCount,
-  readinessPercent,
+  masteredNicCount,
+  nicMasteryPercent,
+  passedVariants85,
+  passedVariantsProvEn85,
   onStartTopic,
-  onStartAllStudy,
-  onStartMock,
+  onStartAllNicStudy,
+  onOpenMock,
   onOpenMistakes,
+  onOpenPractical,
   onOpenReference,
   onResetProgress,
 }: HomeViewProps) {
@@ -36,10 +51,12 @@ export function HomeView({
       ? Math.max(...progress.examHistory.map((e) => e.percentage))
       : null;
 
+  const isCertifiedReady = passedVariantsProvEn85.length >= 3;
+
   const handleReset = () => {
     if (
       window.confirm(
-        'Сбросить весь прогресс, историю экзаменов, ошибки и избранное? Это действие нельзя отменить.'
+        'Сбросить весь прогресс, историю экзаменов, ошибки, закладки и чек-лист практики? Это действие нельзя отменить.'
       )
     ) {
       onResetProgress();
@@ -52,35 +69,44 @@ export function HomeView({
       <section className="hero-split">
         <div>
           <div className="eyebrow">
-            Washington State DOL · NIC National Esthetics Theory (2026 CIB)
+            Washington State DOL · Prov / NIC National Esthetics Theory (2026 CIB)
           </div>
           <h1 className="display-title">
-            Подготовка к экзамену Esthetician до уверенной сдачи
+            Жёсткая подготовка к экзамену Esthetician без сюрпризов
           </h1>
           <p className="hero-lead">
-            Полный тренажёр по формату D.L. Roope и NIC: 110 вопросов в точных
-            пропорциях экзамена (55% научные основы, 45% уход и процедуры),
-            таймер на 90 минут, законы штата Вашингтон (RCW 18.16 / WAC 308-20),
-            двуязычный режим EN/RU и разбор каждой ловушки.
+            <strong>330 вопросов чистого экзамена NIC</strong> (3 абсолютно разных
+            пробных теста по 110 вопросов без повторов) + отдельный модуль по
+            законам штата Вашингтон и правилам Prov (20 вопросов) + чек-лист
+            всех 8 секций практического экзамена. Никаких «подарочных» вариантов:
+            только реальная сложность и режим <strong>Prov EN со словарём терминов</strong>.
           </p>
           <div className="hero-actions">
             <button
               type="button"
               className="btn btn-primary"
-              onClick={onStartMock}
+              onClick={onOpenMock}
             >
               <Clock size={16} />
               {progress.activeMock
-                ? 'Продолжить экзамен (110 вопросов)'
-                : 'Симулятор экзамена · 110 вопросов'}
+                ? 'Продолжить пробный экзамен'
+                : 'Пробные экзамены · 3 варианта x 110'}
             </button>
             <button
               type="button"
               className="btn btn-outline"
-              onClick={onStartAllStudy}
+              onClick={onStartAllNicStudy}
             >
               <BookOpen size={16} />
-              Учить все 110 вопросов
+              Учить базу NIC (330)
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={onOpenPractical}
+            >
+              <ClipboardCheck size={16} />
+              Практика WA (8 секций)
             </button>
             {progress.missedIds.length > 0 && (
               <button
@@ -95,72 +121,103 @@ export function HomeView({
           </div>
         </div>
 
-        {/* Readiness Ledger */}
-        <aside className="readiness-ledger" aria-label="Сводка готовности">
+        {/* Strict Readiness & 3-Exam Certification Ledger */}
+        <aside className="readiness-ledger" aria-label="Сводка готовности к Prov">
           <div className="ledger-header">
             <div>
-              <div className="eyebrow">Готовность к экзамену</div>
-              <div className="ledger-score mono">{readinessPercent}%</div>
+              <div className="eyebrow">Освоение базы NIC</div>
+              <div className="ledger-score mono">{nicMasteryPercent}%</div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div className="eyebrow">Порог WA</div>
-              <div className="mono" style={{ fontSize: '1.1rem', color: 'var(--accent-sage)' }}>
-                75%
+              <div className="eyebrow">Цель / Порог WA</div>
+              <div className="mono" style={{ fontSize: '1.05rem', color: 'var(--accent-sage)' }}>
+                85%+ / 75%
               </div>
             </div>
           </div>
 
           <div className="ledger-rows">
             <div className="ledger-row">
-              <span>Освоено вопросов</span>
+              <span>Освоено вопросов NIC</span>
               <strong className="mono">
-                {masteredCount} / {QUESTIONS.length}
+                {masteredNicCount} / {NIC_QUESTIONS.length}
               </strong>
             </div>
             <div className="ledger-row">
-              <span>Точность ответов</span>
-              <strong className="mono">
-                {progress.totalAnswered > 0 ? `${accuracy}%` : 'Нет данных'}
-              </strong>
-            </div>
-            <div className="ledger-row">
-              <span>Лучший пробный экзамен</span>
-              <strong className="mono">
-                {bestExam !== null ? `${bestExam}%` : 'Не сдавался'}
-              </strong>
-            </div>
-            <div className="ledger-row">
-              <span>Незакрытые ошибки</span>
+              <span>Сдано на 85%+ (Prov EN)</span>
               <strong
                 className="mono"
                 style={{
-                  color:
-                    progress.missedIds.length > 0
-                      ? 'var(--accent-terracotta)'
-                      : 'var(--accent-sage)',
+                  color: isCertifiedReady
+                    ? 'var(--accent-sage)'
+                    : 'var(--ink-primary)',
                 }}
               >
-                {progress.missedIds.length}
+                {passedVariantsProvEn85.length} / 3
               </strong>
             </div>
             <div className="ledger-row">
-              <span>Серия дней занятий</span>
-              <strong className="mono">{progress.streakDays} дн.</strong>
+              <span>Сдано на 85%+ (любой язык)</span>
+              <strong className="mono">{passedVariants85.length} / 3</strong>
             </div>
+            <div className="ledger-row">
+              <span>Точность / Лучший экзамен</span>
+              <strong className="mono">
+                {progress.totalAnswered > 0 ? `${accuracy}%` : 'нет'} ·{' '}
+                {bestExam !== null ? `${bestExam}%` : 'нет'}
+              </strong>
+            </div>
+            <div className="ledger-row">
+              <span>Ошибки в отработке / Серия</span>
+              <strong className="mono">
+                <span
+                  style={{
+                    color:
+                      progress.missedIds.length > 0
+                        ? 'var(--accent-terracotta)'
+                        : 'var(--accent-sage)',
+                  }}
+                >
+                  {progress.missedIds.length}
+                </span>{' '}
+                / {progress.streakDays} дн.
+              </strong>
+            </div>
+          </div>
+
+          <div className="cert-strip">
+            {(['set-1', 'set-2', 'set-3'] as const).map((v, i) => {
+              const enPass = passedVariantsProvEn85.includes(v);
+              const anyPass = passedVariants85.includes(v);
+              return (
+                <div
+                  key={v}
+                  className={`cert-pill ${enPass ? 'done-en' : anyPass ? 'done-any' : ''}`}
+                >
+                  <Award size={13} />
+                  <span>Вар. {i + 1}</span>
+                </div>
+              );
+            })}
           </div>
 
           <div className="ledger-bar-track" aria-hidden="true">
             <div
               className="ledger-bar-fill"
-              style={{ width: `${readinessPercent}%` }}
+              style={{ width: `${nicMasteryPercent}%` }}
             />
+          </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)', marginTop: 8 }}>
+            {isCertifiedReady
+              ? 'Все 3 разных экзамена по 110 вопросов сданы на 85%+ в режиме Prov EN. Можно уверенно записываться в Prov!'
+              : 'Ориентир уверенной сдачи: пройти все 3 разных варианта по 110 вопросов в режиме Prov EN минимум на 85%.'}
           </div>
         </aside>
       </section>
 
-      {/* Two Official NIC Domains */}
+      {/* Official NIC Domains + Separate WA State Bonus Module */}
       <section className="domains-band">
-        {(['scientific-concepts', 'skin-care-services'] as DomainId[]).map(
+        {(['scientific-concepts', 'skin-care-services', 'wa-state-bonus'] as DomainId[]).map(
           (domainId, domainIdx) => {
             const domain = DOMAINS[domainId];
             const domainTopics = TOPICS.filter((t) => t.domain === domainId);
@@ -170,14 +227,20 @@ export function HomeView({
                 <div className="domain-header">
                   <div>
                     <div className="eyebrow">
-                      Domain {domainIdx === 0 ? 'I' : 'II'} · {domain.titleEn}
+                      {domainIdx === 0
+                        ? `Domain I · ${domain.titleEn}`
+                        : domainIdx === 1
+                        ? `Domain II · ${domain.titleEn}`
+                        : `Отдельный модуль · ${domain.titleEn}`}
                     </div>
                     <h2 className="section-heading" style={{ marginTop: 4 }}>
                       {domain.titleRu}
                     </h2>
                   </div>
                   <div className="domain-meta">
-                    {domain.weightPercent}% экзамена · {domain.questionCount} вопросов
+                    {domain.weightPercent > 0
+                      ? `${domain.weightPercent}% экзамена · ${domain.perExamCount} в тесте · ${domain.totalBankCount} в базе`
+                      : `Вне 110 NIC · ${domain.totalBankCount} вопросов`}
                   </div>
                 </div>
 
@@ -189,7 +252,11 @@ export function HomeView({
                     ).length;
                     const pct = Math.round((doneCount / topicQs.length) * 100);
                     const globalNumber =
-                      domainIdx === 0 ? idx + 1 : 6 + idx + 1;
+                      domainIdx === 0
+                        ? idx + 1
+                        : domainIdx === 1
+                        ? 6 + idx + 1
+                        : 12;
 
                     return (
                       <button
@@ -199,7 +266,7 @@ export function HomeView({
                         onClick={() => onStartTopic(topic.id)}
                       >
                         <span className="topic-index">
-                          {String(globalNumber).padStart(2, '0')}
+                          {domainIdx === 2 ? 'WA' : String(globalNumber).padStart(2, '0')}
                         </span>
                         <div>
                           <div className="topic-title-ru">{topic.titleRu}</div>
@@ -258,11 +325,13 @@ export function HomeView({
               cursor: 'pointer',
             }}
           >
-            Открыть шпаргалки и словарь терминов
+            Шпаргалки и словарь ({GLOSSARY.length} терминов)
           </button>
         </div>
 
-        {progress.totalAnswered > 0 && (
+        {(progress.totalAnswered > 0 ||
+          progress.checkedKitItems.length > 0 ||
+          progress.completedPracticalSteps.length > 0) && (
           <button
             type="button"
             className="btn btn-ghost"

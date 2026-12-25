@@ -1,8 +1,11 @@
-export type DomainId = 'scientific-concepts' | 'skin-care-services';
+export type DomainId =
+  | 'scientific-concepts'
+  | 'skin-care-services'
+  | 'wa-state-bonus';
 
 export type TopicId =
   | 'microbiology-infection'
-  | 'safety-wa-law'
+  | 'safety-osha-sds'
   | 'anatomy-physiology'
   | 'skin-histology'
   | 'skin-disorders'
@@ -11,15 +14,21 @@ export type TopicId =
   | 'facial-procedures'
   | 'massage-masks-care'
   | 'electrical-advanced'
-  | 'hair-removal-makeup';
+  | 'hair-removal-makeup'
+  | 'wa-state-law';
 
-export type LanguageMode = 'bilingual' | 'en' | 'ru';
+export type LanguageMode = 'prov-en' | 'bilingual' | 'ru';
+
+export type ExamSetId = 1 | 2 | 3 | 'bonus';
+
+export type MockVariantId = 'set-1' | 'set-2' | 'set-3' | 'adaptive';
 
 export interface Question {
   id: string;
   domain: DomainId;
   topic: TopicId;
-  difficulty: 'core' | 'tricky';
+  examSet: ExamSetId;
+  difficulty: 'standard' | 'hard';
   questionEn: string;
   questionRu: string;
   optionsEn: [string, string, string, string];
@@ -27,7 +36,7 @@ export interface Question {
   correctIndex: 0 | 1 | 2 | 3;
   explanationRu: string;
   memoryHookRu: string;
-  sourceTag: string; // e.g., "NIC CIB · Infection Control", "WA RCW 18.16"
+  sourceTag: string;
 }
 
 export interface TopicMeta {
@@ -37,24 +46,29 @@ export interface TopicMeta {
   titleRu: string;
   shortRu: string;
   descriptionRu: string;
-  examCount: number;
+  perExamCount: number; // how many items appear in each 110-Q NIC exam (0 for bonus)
+  totalBankCount: number;
 }
 
 export interface ExamAttempt {
   id: string;
+  variantId: MockVariantId;
+  examLanguage: LanguageMode;
   completedAt: string;
   totalQuestions: number;
   correctCount: number;
   percentage: number;
   passed: boolean;
+  certQualifying: boolean; // >= 85% in Prov EN mode
   timeSpentSeconds: number;
-  domainScores: Record<DomainId, { correct: number; total: number }>;
-  topicScores: Record<TopicId, { correct: number; total: number }>;
+  domainScores: Record<'scientific-concepts' | 'skin-care-services', { correct: number; total: number }>;
+  topicScores: Partial<Record<TopicId, { correct: number; total: number }>>;
   answers: Record<string, number>;
   questionIds: string[];
 }
 
 export interface ActiveMockSession {
+  variantId: MockVariantId;
   questionIds: string[];
   answers: Record<string, number>;
   flagged: string[];
@@ -64,9 +78,11 @@ export interface ActiveMockSession {
 }
 
 export interface StudyProgress {
-  answeredCorrectly: Record<string, number>; // questionId -> streak count
-  missedIds: string[]; // currently unresolved mistakes
+  answeredCorrectly: Record<string, number>;
+  missedIds: string[];
   bookmarkedIds: string[];
+  checkedKitItems: string[];
+  completedPracticalSteps: string[];
   totalAnswered: number;
   totalCorrect: number;
   examHistory: ExamAttempt[];

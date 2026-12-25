@@ -1,5 +1,6 @@
 import {
   Bookmark,
+  ClipboardCheck,
   Clock,
   FileText,
   Home,
@@ -8,21 +9,26 @@ import {
 import { useState } from 'react';
 import { HomeView } from './components/HomeView';
 import { MockExamView } from './components/MockExamView';
+import { PracticalView } from './components/PracticalView';
 import { ReferenceView } from './components/ReferenceView';
 import { type StudyDeckMode, StudyView } from './components/StudyView';
 import { useStudyStore } from './store/useStudyStore';
 import type { LanguageMode, TopicId } from './types';
 
-type ActiveTab = 'home' | 'study' | 'mock' | 'mistakes' | 'reference';
+type ActiveTab = 'home' | 'study' | 'mock' | 'practical' | 'mistakes' | 'reference';
 
 export function App() {
   const {
     progress,
-    masteredCount,
-    readinessPercent,
+    masteredNicCount,
+    nicMasteryPercent,
+    passedVariants85,
+    passedVariantsProvEn85,
     setLanguageMode,
     recordStudyAnswer,
     toggleBookmark,
+    toggleKitItem,
+    togglePracticalStep,
     startNewMockExam,
     updateMockSession,
     finishMockExam,
@@ -31,7 +37,7 @@ export function App() {
   } = useStudyStore();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
-  const [studyDeck, setStudyDeck] = useState<StudyDeckMode>({ kind: 'all' });
+  const [studyDeck, setStudyDeck] = useState<StudyDeckMode>({ kind: 'all-nic' });
 
   const openTopic = (topicId: TopicId) => {
     setStudyDeck({ kind: 'topic', topicId });
@@ -39,8 +45,8 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const openAllStudy = () => {
-    setStudyDeck({ kind: 'all' });
+  const openAllNicStudy = () => {
+    setStudyDeck({ kind: 'all-nic' });
     setActiveTab('study');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -59,7 +65,8 @@ export function App() {
 
   const navItems: { id: ActiveTab; label: string; badge?: number }[] = [
     { id: 'home', label: 'Темы' },
-    { id: 'mock', label: 'Экзамен 110' },
+    { id: 'mock', label: 'Экзамены' },
+    { id: 'practical', label: 'Практика WA' },
     {
       id: 'mistakes',
       label: 'Ошибки',
@@ -68,10 +75,10 @@ export function App() {
     { id: 'reference', label: 'Шпаргалки' },
   ];
 
-  const langOptions: { id: LanguageMode; label: string }[] = [
-    { id: 'bilingual', label: 'EN+RU' },
-    { id: 'en', label: 'EN' },
-    { id: 'ru', label: 'RU' },
+  const langOptions: { id: LanguageMode; label: string; title: string }[] = [
+    { id: 'prov-en', label: 'Prov EN', title: 'Как на экзамене Prov: чистый английский + словарь терминов' },
+    { id: 'bilingual', label: 'EN+RU', title: 'Учебный режим: английский и перевод рядом' },
+    { id: 'ru', label: 'RU', title: 'Только русский' },
   ];
 
   return (
@@ -84,7 +91,7 @@ export function App() {
             onClick={() => setActiveTab('home')}
           >
             <span className="brand-mark">WA Esthetician</span>
-            <span className="brand-sub">NIC 110 Prep</span>
+            <span className="brand-sub">Prov · NIC 2026</span>
           </button>
 
           <nav className="nav-tabs" aria-label="Основная навигация">
@@ -103,6 +110,7 @@ export function App() {
                     openMistakes();
                   } else {
                     setActiveTab(item.id);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                   }
                 }}
               >
@@ -123,7 +131,7 @@ export function App() {
               onClick={openBookmarks}
             >
               <Bookmark size={14} />
-              Избранное
+              Избр.
               {progress.bookmarkedIds.length > 0 && (
                 <span className="nav-badge">{progress.bookmarkedIds.length}</span>
               )}
@@ -135,6 +143,7 @@ export function App() {
               <button
                 key={opt.id}
                 type="button"
+                title={opt.title}
                 className={`lang-btn ${
                   progress.languageMode === opt.id ? 'active' : ''
                 }`}
@@ -151,12 +160,15 @@ export function App() {
         {activeTab === 'home' && (
           <HomeView
             progress={progress}
-            masteredCount={masteredCount}
-            readinessPercent={readinessPercent}
+            masteredNicCount={masteredNicCount}
+            nicMasteryPercent={nicMasteryPercent}
+            passedVariants85={passedVariants85}
+            passedVariantsProvEn85={passedVariantsProvEn85}
             onStartTopic={openTopic}
-            onStartAllStudy={openAllStudy}
-            onStartMock={() => setActiveTab('mock')}
+            onStartAllNicStudy={openAllNicStudy}
+            onOpenMock={() => setActiveTab('mock')}
             onOpenMistakes={openMistakes}
+            onOpenPractical={() => setActiveTab('practical')}
             onOpenReference={() => setActiveTab('reference')}
             onResetProgress={resetAllProgress}
           />
@@ -191,6 +203,14 @@ export function App() {
           />
         )}
 
+        {activeTab === 'practical' && (
+          <PracticalView
+            progress={progress}
+            onToggleKitItem={toggleKitItem}
+            onTogglePracticalStep={togglePracticalStep}
+          />
+        )}
+
         {activeTab === 'reference' && <ReferenceView />}
       </main>
 
@@ -210,7 +230,15 @@ export function App() {
           onClick={() => setActiveTab('mock')}
         >
           <Clock size={18} />
-          Экзамен
+          Экзамены
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${activeTab === 'practical' ? 'active' : ''}`}
+          onClick={() => setActiveTab('practical')}
+        >
+          <ClipboardCheck size={18} />
+          Практика
         </button>
         <button
           type="button"
@@ -219,18 +247,6 @@ export function App() {
         >
           <Target size={18} />
           Ошибки
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-btn ${
-            activeTab === 'study' && studyDeck.kind === 'bookmarks'
-              ? 'active'
-              : ''
-          }`}
-          onClick={openBookmarks}
-        >
-          <Bookmark size={18} />
-          Избр.
         </button>
         <button
           type="button"

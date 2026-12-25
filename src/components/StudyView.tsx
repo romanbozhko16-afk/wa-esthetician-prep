@@ -1,13 +1,13 @@
 import { ArrowLeft, ArrowRight, CheckCircle2, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { QUESTION_MAP, QUESTIONS } from '../data/questions';
+import { NIC_QUESTIONS, QUESTION_MAP, QUESTIONS } from '../data/questions';
 import { TOPIC_MAP } from '../data/topics';
 import type { LanguageMode, Question, StudyProgress, TopicId } from '../types';
 import { QuestionCard } from './QuestionCard';
 
 export type StudyDeckMode =
   | { kind: 'topic'; topicId: TopicId }
-  | { kind: 'all' }
+  | { kind: 'all-nic' }
   | { kind: 'mistakes' }
   | { kind: 'bookmarks' };
 
@@ -20,7 +20,7 @@ interface StudyViewProps {
   onBackHome: () => void;
 }
 
-type FilterMode = 'all' | 'tricky' | 'unmastered';
+type FilterMode = 'all' | 'hard' | 'unmastered';
 
 export function StudyView({
   deck,
@@ -35,14 +35,12 @@ export function StudyView({
   const [sessionAnswers, setSessionAnswers] = useState<Record<string, number>>({});
   const [isFinished, setIsFinished] = useState(false);
 
-  // Snapshot the base list when deck or filter changes so answering a mistake
-  // doesn't immediately shift the array out from under the user mid-question.
   const baseQuestions: Question[] = useMemo(() => {
     let list: Question[] = [];
     if (deck.kind === 'topic') {
       list = QUESTIONS.filter((q) => q.topic === deck.topicId);
-    } else if (deck.kind === 'all') {
-      list = QUESTIONS;
+    } else if (deck.kind === 'all-nic') {
+      list = NIC_QUESTIONS;
     } else if (deck.kind === 'mistakes') {
       list = progress.missedIds
         .map((id) => QUESTION_MAP[id])
@@ -53,22 +51,21 @@ export function StudyView({
         .filter((q): q is Question => Boolean(q));
     }
 
-    if (filterMode === 'tricky') {
-      return list.filter((q) => q.difficulty === 'tricky');
+    if (filterMode === 'hard') {
+      return list.filter((q) => q.difficulty === 'hard');
     }
     if (filterMode === 'unmastered') {
       return list.filter((q) => (progress.answeredCorrectly[q.id] ?? 0) === 0);
     }
     return list;
-    // Intentionally exclude progress.missedIds/answeredCorrectly from shrinking an active session
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck, filterMode]);
 
   const titleRu =
     deck.kind === 'topic'
       ? TOPIC_MAP[deck.topicId]?.titleRu ?? 'Тема'
-      : deck.kind === 'all'
-      ? 'Все 110 вопросов NIC & WA'
+      : deck.kind === 'all-nic'
+      ? 'Полная база NIC 2026 (330 вопросов)'
       : deck.kind === 'mistakes'
       ? 'Работа над ошибками'
       : 'Избранные вопросы';
@@ -103,10 +100,10 @@ export function StudyView({
           </h2>
           <p style={{ color: 'var(--ink-secondary)', marginBottom: 20 }}>
             {deck.kind === 'mistakes'
-              ? 'Когда ты ошибёшься в обучении или пробном экзамене, вопросы автоматически соберутся здесь для прицельной отработки.'
+              ? 'Любой вопрос, на котором ты ошибёшься в обучении или в одном из 3 пробных экзаменов, автоматически попадёт сюда.'
               : deck.kind === 'bookmarks'
-              ? 'Нажимай «Сохранить» на сложных вопросах, чтобы возвращаться к ним перед экзаменом.'
-              : 'Попробуй переключить фильтр обратно на «Все вопросы».'}
+              ? 'Нажимай «Сохранить» на сложных вопросах, чтобы повторять их перед экзаменом.'
+              : 'Попробуй переключить фильтр обратно на «Все».'}
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
             {filterMode !== 'all' && (
@@ -149,19 +146,19 @@ export function StudyView({
     const pct = Math.round((sessionCorrectCount / baseQuestions.length) * 100);
     return (
       <div className="study-workspace">
-        <div className="report-banner passed">
+        <div className={`report-banner ${pct >= 75 ? 'passed' : 'failed'}`}>
           <div>
             <div className="eyebrow">Сессия завершена · {titleRu}</div>
             <h2 className="section-heading" style={{ marginTop: 6 }}>
               {pct >= 85
-                ? 'Отличное владение темой'
+                ? 'Уверенный уровень (85%+)'
                 : pct >= 75
-                ? 'Уровень прохождения достигнут'
-                : 'Нужно закрепить слабые места'}
+                ? 'Проходной порог достигнут'
+                : 'Нужно доработать слабые места'}
             </h2>
             <p style={{ color: 'var(--ink-secondary)', margin: '8px 0 0' }}>
               Правильно: {sessionCorrectCount} из {baseQuestions.length}. Все
-              ошибочные вопросы сохранены в разделе «Ошибки».
+              ошибки сохранены в разделе «Ошибки».
             </p>
           </div>
           <div className="report-big-score mono">{pct}%</div>
@@ -206,7 +203,7 @@ export function StudyView({
           </div>
         </div>
 
-        {(deck.kind === 'topic' || deck.kind === 'all') && (
+        {(deck.kind === 'topic' || deck.kind === 'all-nic') && (
           <div className="lang-switch" aria-label="Фильтр вопросов">
             <button
               type="button"
@@ -217,10 +214,10 @@ export function StudyView({
             </button>
             <button
               type="button"
-              className={`lang-btn ${filterMode === 'tricky' ? 'active' : ''}`}
-              onClick={() => handleChangeFilter('tricky')}
+              className={`lang-btn ${filterMode === 'hard' ? 'active' : ''}`}
+              onClick={() => handleChangeFilter('hard')}
             >
-              Ловушки
+              Сложные
             </button>
             <button
               type="button"
@@ -241,6 +238,7 @@ export function StudyView({
       </div>
 
       <QuestionCard
+        key={currentQuestion.id}
         question={currentQuestion}
         languageMode={languageMode}
         selectedOption={selectedOption}

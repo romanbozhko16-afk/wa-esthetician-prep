@@ -1,4 +1,6 @@
-import { Bookmark, Flag } from 'lucide-react';
+import { BookA, Bookmark, Flag } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { GLOSSARY } from '../data/reference';
 import { TOPIC_MAP } from '../data/topics';
 import type { LanguageMode, Question } from '../types';
 
@@ -27,9 +29,37 @@ export function QuestionCard({
   onToggleBookmark,
   onToggleFlag,
 }: QuestionCardProps) {
+  const [showDict, setShowDict] = useState(false);
+  const [dictQuery, setDictQuery] = useState('');
+
   const topicMeta = TOPIC_MAP[question.topic];
   const isAnswered = selectedOption !== undefined;
   const isCorrect = isAnswered && selectedOption === question.correctIndex;
+
+  // Automatically extract matching clinical/medical terms in this question for Prov word-to-word lookup
+  const matchedTerms = useMemo(() => {
+    const haystack = `${question.questionEn} ${question.optionsEn.join(' ')}`.toLowerCase();
+    return GLOSSARY.filter((item) => {
+      const escaped = item.termEn.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const rx =
+        item.termEn.length <= 3
+          ? new RegExp(`\\b${escaped}\\b`, 'i')
+          : new RegExp(`\\b${escaped}`, 'i');
+      return rx.test(haystack);
+    });
+  }, [question]);
+
+  const dictResults = useMemo(() => {
+    const q = dictQuery.trim().toLowerCase();
+    if (!q) return matchedTerms;
+    return GLOSSARY.filter(
+      (g) =>
+        g.termEn.toLowerCase().includes(q) || g.termRu.toLowerCase().includes(q)
+    ).slice(0, 12);
+  }, [dictQuery, matchedTerms]);
+
+  const showEnPrimary = languageMode === 'prov-en' || languageMode === 'bilingual';
+  const showRuSubtitle = languageMode === 'bilingual';
 
   return (
     <article className="question-card" aria-live="polite">
@@ -38,12 +68,28 @@ export function QuestionCard({
           <span className="source-tag">
             {topicMeta ? topicMeta.shortRu : question.topic} · {question.sourceTag}
           </span>
-          {showFeedback && question.difficulty === 'tricky' && (
-            <span className="tricky-tag">Ловушка NIC</span>
+          {showFeedback && question.difficulty === 'hard' && (
+            <span className="tricky-tag">Сложный NIC</span>
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+          {languageMode === 'prov-en' && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setShowDict((v) => !v)}
+              aria-expanded={showDict}
+              title="Разрешённый на экзамене Prov перевод отдельных терминов (слово-в-слово)"
+              style={{
+                color: showDict ? 'var(--accent-sage)' : undefined,
+                fontSize: '0.82rem',
+              }}
+            >
+              <BookA size={15} />
+              Словарь{matchedTerms.length > 0 ? ` (${matchedTerms.length})` : ''}
+            </button>
+          )}
           {onToggleFlag && (
             <button
               type="button"
@@ -77,10 +123,42 @@ export function QuestionCard({
         </div>
       </div>
 
-      {languageMode !== 'ru' && (
+      {/* Official Prov-style Word-to-Word Dictionary Drawer (terms only, no definitions/spoilers) */}
+      {languageMode === 'prov-en' && showDict && (
+        <div className="prov-dict-box">
+          <div className="prov-dict-header">
+            <span className="eyebrow">
+              Словарь Prov (word-to-word, без определений)
+            </span>
+            <input
+              type="search"
+              className="prov-dict-input"
+              placeholder="Найти термин EN..."
+              value={dictQuery}
+              onChange={(e) => setDictQuery(e.target.value)}
+            />
+          </div>
+          {dictResults.length === 0 ? (
+            <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+              Термины из вопроса не найдены в словаре; введи слово вручную выше.
+            </div>
+          ) : (
+            <div className="prov-dict-list">
+              {dictResults.map((item) => (
+                <div key={item.termEn} className="prov-dict-row">
+                  <strong>{item.termEn}</strong>
+                  <span>{item.termRu}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {showEnPrimary && (
         <h2 className="question-text-en">{question.questionEn}</h2>
       )}
-      {languageMode === 'bilingual' && (
+      {showRuSubtitle && (
         <p className="question-text-ru">{question.questionRu}</p>
       )}
       {languageMode === 'ru' && (
@@ -116,8 +194,8 @@ export function QuestionCard({
             >
               <span className="option-letter">{LETTERS[idx]}</span>
               <div>
-                {languageMode !== 'ru' && <div className="option-en">{optEn}</div>}
-                {languageMode === 'bilingual' && <div className="option-ru">{optRu}</div>}
+                {showEnPrimary && <div className="option-en">{optEn}</div>}
+                {showRuSubtitle && <div className="option-ru">{optRu}</div>}
                 {languageMode === 'ru' && <div className="option-en">{optRu}</div>}
               </div>
               <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
@@ -139,9 +217,22 @@ export function QuestionCard({
               ? 'Верный ответ'
               : `Правильный ответ: ${LETTERS[question.correctIndex]}`}
           </div>
+          {languageMode === 'prov-en' && (
+            <p
+              style={{
+                fontSize: '0.86rem',
+                color: 'var(--ink-muted)',
+                margin: '0 0 10px',
+                paddingBottom: 10,
+                borderBottom: '1px dashed var(--border-hairline)',
+              }}
+            >
+              Перевод вопроса: {question.questionRu}
+            </p>
+          )}
           <p className="explanation-text">{question.explanationRu}</p>
           <div className="memory-hook">
-            <strong>Шпаргалка для экзамена:</strong> {question.memoryHookRu}
+            <strong>Запомнить для NIC:</strong> {question.memoryHookRu}
           </div>
         </div>
       )}

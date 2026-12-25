@@ -230,6 +230,7 @@ input {
   font-family: var(--font-display);
   font-size: 1.55rem;
   font-weight: 400;
+  line-height: 1.22;
   letter-spacing: -0.02em;
   margin: 0;
 }
@@ -361,11 +362,17 @@ input {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   font-size: 0.875rem;
 }
 
 .ledger-row span:first-child {
   color: var(--ink-secondary);
+}
+
+.ledger-row strong {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ledger-bar-track {
@@ -974,6 +981,203 @@ input {
 }
 
 /* ============================================================================
+   V2: PROV WORD-TO-WORD DICTIONARY, 3-EXAM CERTIFICATION & PRACTICAL PREP
+   ============================================================================ */
+
+.prov-dict-box {
+  background: var(--bg-paper);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+}
+
+.prov-dict-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.prov-dict-input {
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 0.82rem;
+  min-width: 180px;
+}
+
+.prov-dict-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px 16px;
+}
+
+.prov-dict-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  padding: 4px 0;
+  border-bottom: 1px dotted var(--border-hairline);
+}
+
+.prov-dict-row strong {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.prov-dict-row span {
+  color: var(--ink-secondary);
+  text-align: right;
+}
+
+.cert-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.cert-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  background: var(--bg-paper);
+}
+
+.cert-pill.done-any {
+  border-color: var(--accent-ochre);
+  background: var(--accent-ochre-soft);
+  color: var(--accent-ochre);
+}
+
+.cert-pill.done-en {
+  border-color: var(--accent-sage);
+  background: var(--accent-sage-soft);
+  color: var(--accent-sage);
+  font-weight: 600;
+}
+
+.cert-badge-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--accent-sage);
+  background: var(--accent-sage-soft);
+  color: var(--accent-sage);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.variant-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.variant-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-subtle);
+}
+
+.practical-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 14px 0 16px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--accent-ochre);
+  background: var(--accent-ochre-soft);
+  color: var(--ink-primary);
+  font-size: 0.86rem;
+  line-height: 1.45;
+  border-radius: var(--radius-xs);
+}
+
+.checklist-stack {
+  display: grid;
+  gap: 8px;
+}
+
+.check-row {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 12px;
+  align-items: start;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  background: var(--bg-paper);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: inherit;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.check-row:hover {
+  border-color: var(--ink-primary);
+}
+
+.check-row.checked {
+  background: var(--accent-sage-soft);
+  border-color: var(--accent-sage);
+}
+
+.check-box {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+.check-row.checked .check-box {
+  background: var(--accent-sage);
+  border-color: var(--accent-sage);
+}
+
+.check-en {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--ink-primary);
+  line-height: 1.4;
+}
+
+.check-ru {
+  font-size: 0.83rem;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* ============================================================================
    RESPONSIVE BREAKPOINTS (MOBILE-FIRST ERGONOMICS)
    ============================================================================ */
 
@@ -999,10 +1203,39 @@ input {
     gap: 24px;
   }
 
+  .hero-split > *,
+  .domains-band > * {
+    min-width: 0;
+  }
+
+  .domain-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .domain-meta {
+    white-space: normal;
+    font-size: 0.76rem;
+  }
+
+  .section-heading {
+    font-size: 1.32rem;
+  }
+
   .topic-row {
-    grid-template-columns: 32px 1fr auto;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
     gap: 10px;
-    padding: 14px 6px;
+    padding: 14px 4px;
+    width: 100%;
+  }
+
+  .topic-row > * {
+    min-width: 0;
+  }
+
+  .topic-mini-bar {
+    width: 68px;
   }
 
   .topic-desc,
@@ -1010,15 +1243,22 @@ input {
     display: none;
   }
 
-  .question-card {
-    padding: 20px 18px;
+  .question-card,
+  .ref-sheet {
+    padding: 18px 16px;
+  }
+
+  .ref-tab {
+    padding: 10px 10px;
+    font-size: 0.85rem;
   }
 
   .question-text-en {
     font-size: 1.16rem;
   }
 
-  .domain-score-grid {
+  .domain-score-grid,
+  .variant-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1065,6 +1305,10 @@ input {
   }
 
   .hero-actions .btn {
+    width: 100%;
+  }
+
+  .prov-dict-input {
     width: 100%;
   }
 }
