@@ -198,7 +198,19 @@ export function QuestionCard({
                 {showRuSubtitle && <div className="option-ru">{optRu}</div>}
                 {languageMode === 'ru' && <div className="option-en">{optRu}</div>}
               </div>
-              <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+              <span
+                className="mono"
+                style={{
+                  fontSize: '0.76rem',
+                  fontWeight: 600,
+                  color:
+                    showFeedback && isAnswered && isRightOption
+                      ? 'var(--accent-sage)'
+                      : showFeedback && isAnswered && isChosen && !isRightOption
+                      ? 'var(--accent-crimson)'
+                      : 'var(--ink-muted)',
+                }}
+              >
                 {showFeedback && isAnswered && isRightOption
                   ? 'ВЕРНО'
                   : showFeedback && isAnswered && isChosen && !isRightOption

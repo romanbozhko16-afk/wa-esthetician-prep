@@ -677,16 +677,25 @@ export function MockExamView({
 
           <div className="exam-grid">
             {mock.questionIds.map((qId, idx) => {
-              const isAns = mock.answers[qId] !== undefined;
+              const chosenOpt = mock.answers[qId];
+              const isAns = chosenOpt !== undefined;
+              const qItem = QUESTION_MAP[qId];
+              const isCellCorrect = isAns && qItem && chosenOpt === qItem.correctIndex;
               const isFlag = mock.flagged.includes(qId);
               if (navFilter === 'unanswered' && isAns) return null;
               if (navFilter === 'flagged' && !isFlag) return null;
+
+              const cellState = isAns
+                ? isCellCorrect
+                  ? 'answered-correct'
+                  : 'answered-wrong'
+                : '';
 
               return (
                 <button
                   key={qId}
                   type="button"
-                  className={`grid-cell ${isAns ? 'answered' : ''} ${
+                  className={`grid-cell ${cellState} ${
                     idx === mock.currentIndex ? 'current' : ''
                   } ${isFlag ? 'flagged' : ''}`}
                   onClick={() => {
@@ -707,14 +716,17 @@ export function MockExamView({
         question={currentQuestion}
         languageMode={languageMode}
         selectedOption={mock.answers[currentQuestion.id]}
-        showFeedback={false}
+        showFeedback={true}
         isBookmarked={progress.bookmarkedIds.includes(currentQuestion.id)}
         isFlagged={mock.flagged.includes(currentQuestion.id)}
         onSelectOption={(optIdx) =>
-          onUpdateSession((prev) => ({
-            ...prev,
-            answers: { ...prev.answers, [currentQuestion.id]: optIdx },
-          }))
+          onUpdateSession((prev) => {
+            if (prev.answers[currentQuestion.id] !== undefined) return prev;
+            return {
+              ...prev,
+              answers: { ...prev.answers, [currentQuestion.id]: optIdx },
+            };
+          })
         }
         onToggleBookmark={() => onToggleBookmark(currentQuestion.id)}
         onToggleFlag={() =>

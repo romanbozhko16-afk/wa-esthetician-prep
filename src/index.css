@@ -808,6 +808,18 @@ input {
   border-color: var(--bg-ink);
 }
 
+.grid-cell.answered-correct {
+  background: var(--accent-sage);
+  color: #fff;
+  border-color: var(--accent-sage);
+}
+
+.grid-cell.answered-wrong {
+  background: var(--accent-crimson);
+  color: #fff;
+  border-color: var(--accent-crimson);
+}
+
 .grid-cell.current {
   outline: 2px solid var(--accent-terracotta);
   outline-offset: 1px;
